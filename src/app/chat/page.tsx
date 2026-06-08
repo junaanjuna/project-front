@@ -32,7 +32,7 @@ export default function ChatPage() {
     if (!session?.user) return
     fetch('/api/children')
       .then((r) => r.json())
-      .then((data) => {
+      .then((data: any[]) => {
         setChildren(data)
         if (data.length === 0) {
           router.push('/child-setup')
@@ -44,7 +44,7 @@ export default function ChatPage() {
         }
       })
       .catch(console.error)
-  }, [session])
+  }, [session, router, setChildren, setSelectedChild, selectedChildId])
 
   // Auto-scroll
   useEffect(() => {
@@ -71,7 +71,7 @@ export default function ChatPage() {
     const aiMsgId = (Date.now() + 1).toString()
     addMessage({
       id: aiMsgId,
-      role: 'assistant',
+      role: 'assistant' as const,
       content: '',
       timestamp: new Date().toISOString(),
       isStreaming: true,
@@ -96,9 +96,18 @@ export default function ChatPage() {
         }),
       })
 
-      const reader = res.body!.getReader()
+      if (!res.body) throw new Error('No body')
+      const reader = res.body.getReader()
       const decoder = new TextDecoder()
       let accumulated = ''
+
+      const playTTS = (textToRead: string) => {
+        if (typeof window === 'undefined' || !window.speechSynthesis) return
+        window.speechSynthesis.cancel()
+        const utterance = new SpeechSynthesisUtterance(textToRead)
+        utterance.lang = 'uz-UZ'
+        window.speechSynthesis.speak(utterance)
+      }
 
       while (true) {
         const { done, value } = await reader.read()
@@ -118,18 +127,19 @@ export default function ChatPage() {
             if (data.done) {
               updateLastMessage(accumulated, true, data.riskLevel)
               setConsultationId(data.consultationId)
+              playTTS(accumulated)
             }
             if (data.error) toast.error(data.error)
-          } catch { }
+          } catch (e) { }
         }
       }
     } catch (err) {
-      updateLastMessage('죄송합니다. 오류가 발생했습니다. 다시 시도해주세요.', true)
-      toast.error('연결 오류가 발생했습니다.')
+      updateLastMessage('Xatolik yuz berdi. Iltimos qayta urinib ko\'ring.', true)
+      toast.error('Ulanish xatosi.')
     } finally {
       setLoading(false)
     }
-  }, [selectedChildId, isLoading, messages, consultationId, uploadedImg])
+  }, [selectedChildId, isLoading, messages, consultationId, uploadedImg, addMessage, setLoading, updateLastMessage, setConsultationId])
 
   if (status === 'loading') {
     return (
@@ -170,7 +180,7 @@ export default function ChatPage() {
       />
 
       <div className="text-center text-[10px] text-[#A0AABF] py-1 bg-white">
-        AI 상담은 의사 진료를 대체하지 않습니다
+        AI maslahati shifokor ko'rigini almashtirmaydi
       </div>
     </main>
   )
